@@ -41,23 +41,48 @@ case "$PATTERN" in
         echo "Pattern 2: fzf popup menu" >> "$LOG"
 
         # Create menu data
+        # Format: Display Text:command|prepopulation-text
+        # The pipe (|) delimiter separates command from optional prepopulation string
+        # You can add custom menu items with prepopulated Claude prompts
         MENU="Edit with Emacs:emacs -nw \"$FILE\"
 Edit with Vi:vi \"$FILE\"
 Edit with Nano:nano \"$FILE\"
-Enhance (Interactive):claude-spawn-interactive
-Enhance (Non-interactive):claude-enhance-auto"
+Enhance (Interactive):claude-spawn-interactive|You are a prompt enhancement agent. The file $FILE contains a rough prompt from a user working with Claude Code. Your job: 1) Read the prompt, 2) Investigate the codebase to find relevant context (files, Beads issues, patterns, recent commits), 3) Rewrite the prompt with specific file paths, line numbers, and actionable context, 4) Save the enhanced prompt back to $FILE. Make it detailed enough that the original Claude instance can act on it immediately without further investigation.
+Enhance (Non-interactive):claude-enhance-auto
+Ask about Architecture:claude-spawn-interactive|Analyze the codebase architecture. Explain the key patterns, directory structure, and how different components interact. Focus on design decisions and their rationale.
+Debug Test Failures:claude-spawn-interactive|Investigate why tests are failing. Check recent test runs, examine error messages, identify failing test files, and suggest specific fixes with file paths and line numbers.
+Review Recent Changes:claude-spawn-interactive|Review recent git commits and changes. Identify potential issues, suggest improvements, and check for consistency with project patterns."
 
         # Show popup with fzf and execute selection
         exec tmux new-session bash -c "
             choice=\$(echo '$MENU' | fzf --height=10 --prompt='Command: ' --border --reverse)
             if [ -n \"\$choice\" ]; then
-                cmd=\$(echo \"\$choice\" | cut -d: -f2)
+                # Extract command (everything after first colon, before pipe if present)
+                cmd_with_prepop=\$(echo \"\$choice\" | cut -d: -f2-)
+
+                # Check if prepopulation string exists (contains pipe)
+                if echo \"\$cmd_with_prepop\" | grep -q '|'; then
+                    cmd=\$(echo \"\$cmd_with_prepop\" | cut -d'|' -f1)
+                    prepop=\$(echo \"\$cmd_with_prepop\" | cut -d'|' -f2-)
+                else
+                    cmd=\$cmd_with_prepop
+                    prepop=\"\"
+                fi
+
+                echo \"Command: \$cmd\" >> $LOG
+                echo \"Prepopulation: \$prepop\" >> $LOG
+
                 if [ \"\$cmd\" = \"claude-spawn-interactive\" ]; then
                     # Interactive enhancement - spawn new Claude window for investigation
                     # User can review and approve the enhanced prompt before returning
-
                     tmux new-window
-                    tmux send-keys \"cndsp 'You are a prompt enhancement agent. The file $FILE contains a rough prompt from a user working with Claude Code. Your job: 1) Read the prompt, 2) Investigate the codebase to find relevant context (files, Beads issues, patterns, recent commits), 3) Rewrite the prompt with specific file paths, line numbers, and actionable context, 4) Save the enhanced prompt back to $FILE. Make it detailed enough that the original Claude instance can act on it immediately without further investigation.'\" Enter
+
+                    # Use prepopulation string if provided, otherwise use empty prompt
+                    if [ -n \"\$prepop\" ]; then
+                        tmux send-keys \"cndsp '\$prepop'\" Enter
+                    else
+                        tmux send-keys \"cndsp ''\" Enter
+                    fi
                 elif [ \"\$cmd\" = \"claude-enhance-auto\" ]; then
                     # Non-interactive enhancement - auto-replace *** markers *** with context
                     # Call claude -p with Haiku to read, investigate, and write back to file
@@ -67,7 +92,7 @@ Enhance (Non-interactive):claude-enhance-auto"
                     read
                     # Return to Claude Code
                 else
-                    # Regular editor command
+                    # Regular editor command (no prepopulation support)
                     exec bash -c \"\$cmd\"
                 fi
             fi

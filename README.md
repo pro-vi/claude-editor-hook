@@ -10,6 +10,7 @@
 - FZF command palette menu with editor selection (emacs, vi, nano)
 - Interactive prompt enhancement (spawns new Claude window for investigation)
 - Non-interactive prompt enhancement (auto-enhances with Claude + Haiku)
+- **Menu prepopulation** - Launch Claude instances with predefined prompts
 - Installation system with git metadata tracking
 - Pattern-based configuration system
 
@@ -59,7 +60,7 @@ When you press `Ctrl-G` in Claude Code to edit a prompt, it launches whatever is
 └───────────────────────────────────────────────┘
 ```
 
-**Extensibility:** New capabilities are added by inserting menu options in the FZF menu (Pattern 2 at lines 43-48 of `bin/claude-editor-hook`). Menu items can launch any script, CLI tool, or inline bash command.
+**Extensibility:** New capabilities are added by inserting menu options in the FZF menu (Pattern 2 at lines 47-54 of `bin/claude-editor-hook`). Menu items can launch any script, CLI tool, or inline bash command. Use the prepopulation feature to create specialized menu items with predefined Claude prompts (see `PREPOPULATION.md`).
 
 ## Example Use Cases
 
@@ -78,6 +79,13 @@ When you press `Ctrl-G` in Claude Code to edit a prompt, it launches whatever is
 **✅ Editor Selection (Working Now)**:
 - Hit Ctrl-G → FZF menu shows Emacs/Vi/Nano options
 - Select preferred editor for the prompt file
+
+**✅ Custom Prepopulated Tasks (Working Now)**:
+- Hit Ctrl-G → Select "Ask about Architecture"
+- New Claude instance opens with prepopulated prompt analyzing architecture
+- Or select "Debug Test Failures" for investigation with predefined focus
+- Or "Review Recent Changes" to analyze git history
+- Create your own custom menu items with specialized prompts (see `PREPOPULATION.md`)
 
 **📋 Code Review (Planned)**:
 - Claude identifies 5 files needing changes
@@ -207,15 +215,21 @@ Pattern 2's FZF menu is the settled architecture. Add new capabilities by editin
 ```bash
 MENU="Display Text:command-to-execute
 Another Option:some-script.sh
-Third Option:inline bash code"
+Third Option:inline bash code
+Prepopulated Claude:claude-spawn-interactive|Your prepopulation prompt here"
 ```
+
+The prepopulation feature uses pipe (`|`) delimiter to specify initial prompts for Claude instances. See `PREPOPULATION.md` for details.
 
 Currently implemented menu options:
 - `Edit with Emacs:emacs -nw "$FILE"`
 - `Edit with Vi:vi "$FILE"`
 - `Edit with Nano:nano "$FILE"`
-- `Enhance (Interactive):claude-spawn-interactive` - Spawns new Claude window
+- `Enhance (Interactive):claude-spawn-interactive|<prompt enhancement text>` - Spawns new Claude window
 - `Enhance (Non-interactive):claude-enhance-auto` - Uses `claude -p` with Haiku
+- `Ask about Architecture:claude-spawn-interactive|<architecture analysis prompt>`
+- `Debug Test Failures:claude-spawn-interactive|<test debugging prompt>`
+- `Review Recent Changes:claude-spawn-interactive|<git review prompt>`
 
 **Future menu options could include:**
 - **Enhanced history viewer** - Parse `~/.claude/projects` to show last 10-20 files read/edited/created/deleted in recent calls (replaces Ctrl-O with rich, filterable view)
